@@ -1,66 +1,62 @@
-# Apache ShardingSphere Contributions
+# Apache ShardingSphere contributions
 
-[한국어](./SHARDINGSPHERE_CONTRIBUTIONS.ko.md) · [Back to profile](./README.md) · [All open source contributions](./CONTRIBUTIONS.md)
+[Profile](./README.en.md), [all merged PRs](./CONTRIBUTIONS.md), [한국어](./SHARDINGSPHERE_CONTRIBUTIONS.ko.md)
 
-**11 merged ShardingSphere PRs:** seven runtime code improvements, one CI improvement, one regression-test contribution, and two documentation changes. Including Apache Fineract, OpenTelemetry and go-mysql-server, **[14 upstream PRs are merged](./CONTRIBUTIONS.md)**. ShardingSphere status checked: 2026-09-14; total updated 2026-10-26.
+I have 11 merged pull requests in ShardingSphere. Seven are code changes. The other four are a CI fix, a set of tests and two documentation changes. The latest release is 5.5.3, from February 2026, and none of the 11 are in it.
 
-## Selected contributions
+The five bigger ones are explained below, and the others are in the table at the end. Of the five, the fixes for index names, window aggregates and the execution hook have only been tested without a real database.
 
-### Generated index names that respect limits and recover logical names
+## Index names over the length limit
 
-Fixed generated sharding index names that could exceed database identifier limits. Existing names are retained when they fit; longer names use deterministic hash suffixes and truncation within a UTF-8 byte budget. [PR #38449](https://github.com/apache/shardingsphere/pull/38449)
+[PR #38449](https://github.com/apache/shardingsphere/pull/38449), merged June 2026
 
-**Engineering scope: 36 changed files — 23 production Java files and 13 tests or test resources.** The change spans DDL rewriting, metadata refresh, and pipeline paths. These counts describe implementation scope, while the fixture below demonstrates the corrected behavior. [Changed files](https://github.com/apache/shardingsphere/pull/38449/files)
+On PostgreSQL, openGauss and Oracle, index names must be unique within a schema. So when ShardingSphere creates an index on a sharded table there, it appends the physical table's name to the index name. If both are long, the result can be longer than the database allows.
 
-The change also handles metadata recovery after name generation. A newly created table has no existing logical metadata, so the implementation derives name candidates from the parsed `CREATE TABLE` statement and verifies them against the generation rules. Recovery is carried through SQL rewriting, metadata refresh, and pipeline paths.
+The first version of my PR always replaced the table name with a short hash, whatever the length. A maintainer pointed out in [review](https://github.com/apache/shardingsphere/pull/38449#pullrequestreview-3954236341) that a long index name could still go over the limit, and that `DROP INDEX` and `ALTER INDEX` would no longer find indexes created before the upgrade. Names are now shortened only when they go over 63 bytes on PostgreSQL and openGauss, or 30 bytes on Oracle. Oracle has allowed 128 bytes since 12.2, but this code always uses 30 and doesn't check the version. An 8-character hash takes the place of the table name. If the result is still too long, the original index name in front of the hash is cut short. The hash is made from the index name and the table name, so two long names that start the same way can still be told apart.
 
-**PostgreSQL regression example: 85 → 63 UTF-8 bytes.** Applying the old naming formula to the same test input produces 85 bytes; the updated result is asserted at 63 bytes. This measures the length of one fixture's index name. [Fixture and result assertion](https://github.com/apache/shardingsphere/blob/b41c843dfefe41038851d83db5b1e2a47ca88b39/infra/common/src/test/java/org/apache/shardingsphere/infra/metadata/database/schema/util/IndexMetaDataUtilsTest.java#L120-L125)
+ShardingSphere also has to get from a shortened name back to the original one. If only the table name was replaced by a hash, the original index name is still there at the start. If the index name was cut short too, the shortened name alone isn't enough to tell what the original was. In that case ShardingSphere takes the index names in the `CREATE TABLE` statement or in existing metadata, shortens each one the same way, and uses the one whose shortened form matches. If nothing matches, it keeps the shortened name.
 
-### Correct empty results for window aggregates
+SQL rewriting, metadata refresh and the data pipeline all use the index name, so the change touched 36 files, including tests.
 
-Fixed PostgreSQL/openGauss window aggregate queries that returned **one synthetic NULL row for empty sharded input, restoring the correct zero-row result**. [PR #38659](https://github.com/apache/shardingsphere/pull/38659)
+The linked test uses a PostgreSQL index name that would have been 85 bytes long before this change. [Test](https://github.com/apache/shardingsphere/blob/b41c843dfefe41038851d83db5b1e2a47ca88b39/infra/common/src/test/java/org/apache/shardingsphere/infra/metadata/database/schema/util/IndexMetaDataUtilsTest.java#L120-L125)
 
-The parser had dropped `OVER` metadata, causing the binder to classify a window aggregate as an ordinary aggregate. The merger then synthesized a row. The fix preserves that metadata through parser and binder paths, with regression coverage for column labels and empty-result merging.
+## Negative keys in `HASH_MOD` sharding
 
-### Correct planning for correlated subqueries
+[PR #38327](https://github.com/apache/shardingsphere/pull/38327), merged March 2026
 
-Fixed SQL Federation compilation failures when an `IN` subquery projects an outer query's column. The change prevents expressions containing correlated references from being pushed into a scan. [PR #38405](https://github.com/apache/shardingsphere/pull/38405)
+`HASH_MOD` takes the absolute value of a key's `hashCode()`, divides it by the number of shards and uses the remainder to pick the shard. In Java, `Integer` and `Long` have the same `hashCode()` for positive 32-bit numbers but not for negative ones. So a key of -1 goes to shard 1 as an `Integer` and to shard 0 as a `Long`.
 
-Nested expressions are checked for outer references while ordinary projection pushdown remains available. Coverage includes planner-rule and compiler integration tests plus a SQL E2E fixture targeting MySQL, PostgreSQL, and openGauss.
+I added an option, `normalize-numeric-int-range`, that converts `Long` and `BigInteger` values in the 32-bit range to `Integer` before hashing. The first version of my PR always did this. A maintainer pointed out in [review](https://github.com/apache/shardingsphere/pull/38327#pullrequestreview-3886569650) that existing data might then not be found after an upgrade, so I made it an option that is off by default.
 
-### Failure notification before compatibility fallback
+## Window aggregates on empty tables
 
-**Merged September 14, 2026** · [PR #39764](https://github.com/apache/shardingsphere/pull/39764)
+[PR #38659](https://github.com/apache/shardingsphere/pull/38659), merged June 2026
 
-While auditing `SQLExecutionHook` completion for RouteContract, I found a path where JDBC execution failed but compatibility recovery returned a result without a terminal hook notification. Moving `finishFailure` before recovery reports the original SQL exception while preserving existing trunk/worker results and ordinary exception propagation. [Discovery and failing-before-fix reproduction](https://github.com/apache/shardingsphere/issues/39763)
+On PostgreSQL, running `max(...) over (...)` on an empty table split across several shards returned one NULL row instead of nothing. The parser dropped `OVER`, so the later steps treated the call as a plain `max()`. A plain aggregate returns one row even for an empty table.
 
-**Scope: 2 files — one production file and one test file.** The production change moves one existing callback; this is a targeted execution-state reliability fix.
+The parser now keeps `OVER`, and the binder no longer treats an aggregate with `OVER` as a plain one. A maintainer pointed out in review that the openGauss parser had the same code, so I fixed it there too.
 
-- **Two execution paths:** strengthened an existing test into trunk/worker parameterized cases that verify return values, the original exception, callback order, and exactly one failure notification. [Regression test](https://github.com/apache/shardingsphere/blob/b13ad32b12ceb92868445c98dcc811dadf39ecc5/infra/executor/src/test/java/org/apache/shardingsphere/infra/executor/sql/execute/engine/driver/jdbc/JDBCExecutorCallbackTest.java#L74-L102)
-- **196 executor-suite test executions passed** in recorded upstream CI, including the focused regression cases. This is the full suite count, not 196 new tests. [CI run](https://github.com/apache/shardingsphere/actions/runs/34171532124) · [Maintainer approval](https://github.com/apache/shardingsphere/pull/39764#pullrequestreview-5195469387)
+## Compile errors in `IN` subqueries
 
-The affected path is heterogeneous-database compatibility recovery in ShardingSphere's executor. Verification is at unit-test level; a dedicated live heterogeneous Proxy/database reproduction was not run. This does not establish the same failure in RouteContract's supported ShardingSphere-JDBC 5.5.3/MySQL environment.
+[PR #38405](https://github.com/apache/shardingsphere/pull/38405), merged June 2026
 
-## All merged ShardingSphere PRs
+SQL Federation is the part of ShardingSphere that runs queries across several databases. There, an `IN` subquery without a join failed to compile if its SELECT list used a column of the outer query. The cause was an optimizer rule that pushed such lists down into the table scan. The rule now skips any SELECT list that contains an outer column.
 
-| Category | PR | Result |
-|---|---|---|
-| Runtime | [#39764](https://github.com/apache/shardingsphere/pull/39764) | Reported SQL execution failure before compatibility fallback while preserving existing trunk/worker return values |
-| Runtime | [#38449](https://github.com/apache/shardingsphere/pull/38449) | Enforced generated index-name length budgets and restored logical metadata |
-| Runtime | [#38659](https://github.com/apache/shardingsphere/pull/38659) | Restored correct empty results for PostgreSQL/openGauss window aggregates |
-| Runtime | [#38405](https://github.com/apache/shardingsphere/pull/38405) | Prevented invalid projection pushdown for correlated IN subqueries |
-| Runtime | [#38327](https://github.com/apache/shardingsphere/pull/38327) | Added opt-in HASH_MOD normalization for equal int-range values across **three types**: Integer, Long, and BigInteger. Legacy routing remains the default |
-| Runtime | [#38187](https://github.com/apache/shardingsphere/pull/38187) | Preserved PostgreSQL unary NOT in the AST so nested sharding tables can be extracted |
-| Runtime | [#38223](https://github.com/apache/shardingsphere/pull/38223) | Added TABLE_SCHEMA filtering to MySQL constraint metadata queries |
-| CI | [#38352](https://github.com/apache/shardingsphere/pull/38352) | Reused one source snapshot in downstream E2E jobs and excluded unused docs |
-| Regression tests | [#38685](https://github.com/apache/shardingsphere/pull/38685) | Covered encrypt-rule deletion, same-name recreation, and post-drop DML. No runtime code changes |
-| Documentation | [#38206](https://github.com/apache/shardingsphere/pull/38206) | Added **six pages** covering three DistSQL commands in English and Chinese |
-| Documentation | [#39535](https://github.com/apache/shardingsphere/pull/39535) | Added the missing release note for another contributor's Cartesian routing fix |
+## SQL failures the execution hook missed
 
-## CI archive size
+[PR #39764](https://github.com/apache/shardingsphere/pull/39764), [issue #39763](https://github.com/apache/shardingsphere/issues/39763), merged September 2026
 
-**CI measurement:** In #38352, excluding unused docs from the newly introduced source archive reduced its locally compared size from **about 109 MB to 5.1 MB, approximately 95%**. These are approximate archive-size measurements; workflow duration and failure-rate improvements were not measured. [Public comparison and command](https://github.com/apache/shardingsphere/pull/38352#issuecomment-4011386704)
+ShardingSphere calls `SQLExecutionHook` when a SQL execution starts and when it ends. If an app talks to ShardingSphere-Proxy over the MySQL protocol and the data is in a different type of database, the proxy replaces the errors from some SQL statements with a fallback result. When that happened, the hook's `start` method was called but `finishFailure` never was. `finishFailure` is now called before the error is replaced.
 
-## Merged contribution to another project
+My library [RouteContract](./ROUTECONTRACT.md) uses this hook, and the problem came up during a check that every start call gets a matching finish call. [Unit test for the fix](https://github.com/apache/shardingsphere/blob/b13ad32b12ceb92868445c98dcc811dadf39ecc5/infra/executor/src/test/java/org/apache/shardingsphere/infra/executor/sql/execute/engine/driver/jdbc/JDBCExecutorCallbackTest.java#L74-L102)
 
-**go-mysql-server:** Implemented `NumberType` for **four system numeric types**, improving numeric-type recognition and interface compatibility. Added compile-time interface assertions and numeric/string type-classification coverage. [Merged PR #3442](https://github.com/dolthub/go-mysql-server/pull/3442)
+## The other PRs
+
+| PR | Kind | What it does |
+| --- | --- | --- |
+| [#38187](https://github.com/apache/shardingsphere/pull/38187) | Code | Fixes queries that failed on PostgreSQL because sharded table names in a subquery under `NOT` were not rewritten |
+| [#38223](https://github.com/apache/shardingsphere/pull/38223) | Code | Adds a `TABLE_SCHEMA` condition to the MySQL query that reads constraint metadata. Without it, every schema was read, which could slow down DDL when there were many tables |
+| [#38352](https://github.com/apache/shardingsphere/pull/38352) | CI | Source checkout in the E2E-SQL workflow failed intermittently, so three later jobs now get the source from an archive uploaded by an earlier job. Leaving the docs out of that archive cut it from about 109 MB to 5.1 MB in a local comparison ([numbers](https://github.com/apache/shardingsphere/pull/38352#issuecomment-4011386704)) |
+| [#38685](https://github.com/apache/shardingsphere/pull/38685) | Tests | Covers dropping an encrypt rule and creating it again under the same name |
+| [#38206](https://github.com/apache/shardingsphere/pull/38206) | Docs | Describes three DistSQL commands in English and Chinese |
+| [#39535](https://github.com/apache/shardingsphere/pull/39535) | Docs | Adds a missing release note for another contributor's Cartesian routing fix |

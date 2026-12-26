@@ -1,66 +1,62 @@
 # Apache ShardingSphere 기여
 
-[English](./SHARDINGSPHERE_CONTRIBUTIONS.md) · [프로필로 돌아가기](./README.ko.md) · [전체 오픈소스 기여](./CONTRIBUTIONS.ko.md)
+[프로필](./README.md), [병합된 PR 전체](./CONTRIBUTIONS.ko.md), [English](./SHARDINGSPHERE_CONTRIBUTIONS.md)
 
-**ShardingSphere 병합 PR 11건:** 런타임 코드 개선 7건, CI 개선 1건, 회귀 테스트 1건, 문서 2건입니다. Apache Fineract·OpenTelemetry·go-mysql-server를 포함한 외부 오픈소스 병합은 **[총 14건](./CONTRIBUTIONS.ko.md)**입니다. ShardingSphere 상태 확인: 2026-09-14, 총계 갱신: 2026-10-26.
+PR 11건이 병합됐습니다. 코드 수정이 7건, 문서가 2건이고 CI와 테스트가 1건씩입니다. 최신 릴리스 5.5.3(2026년 2월)에는 11건 모두 아직 없습니다.
 
-## 대표 기여
+큰 것 다섯 건만 따로 설명하고 나머지는 맨 아래 표에 모았습니다. 인덱스 이름, 윈도 집계, 실행 훅 수정은 실제 DB에 연결하지 않는 테스트로만 확인했습니다.
 
-### 인덱스 이름의 길이 제약과 논리 이름 복원
+## 인덱스 이름 길이 제한
 
-샤딩 과정에서 길어진 인덱스 이름이 DB의 식별자 제약을 초과하는 문제를 해결했습니다. 기존 이름이 제약 안에 들어가면 유지하고, 초과하면 같은 입력에 항상 같은 값을 내는 해시 접미사를 붙이고 UTF-8 바이트 단위로 이름을 잘랐습니다. [PR #38449](https://github.com/apache/shardingsphere/pull/38449)
+[PR #38449](https://github.com/apache/shardingsphere/pull/38449), 2026년 6월 병합
 
-**구현 범위: 변경 파일 36개 = 실행 Java 코드 23개 + 테스트·테스트 리소스 13개.** DDL 재작성·메타데이터 갱신·파이프라인 경로에 걸친 변경입니다. 파일 수는 구현 범위를, 아래 회귀 예제는 실제 수정된 동작을 보여 줍니다. [변경 파일](https://github.com/apache/shardingsphere/pull/38449/files)
+PostgreSQL, openGauss, Oracle에서는 한 스키마 안에서 인덱스 이름이 겹치면 안 됩니다. 그래서 ShardingSphere는 이런 DB의 샤딩된 테이블에 인덱스를 만들 때 인덱스 이름 뒤에 실제 테이블 이름을 붙입니다. 두 이름이 모두 길면 DB가 허용하는 길이를 넘기도 합니다.
 
-이름 생성 이후의 메타데이터 복원도 함께 처리했습니다. 새 테이블은 기존 논리 메타데이터가 없으므로 `CREATE TABLE` 문에서 이름 후보를 얻고 실제 생성 규칙과 일치하는 후보로 원래 논리 이름을 복원합니다. 이 경로를 SQL 재작성·메타데이터 갱신·파이프라인에 연결했습니다.
+처음에는 길이와 상관없이 테이블 이름 자리에 늘 짧은 해시를 붙이게 했습니다. 메인테이너는 [리뷰](https://github.com/apache/shardingsphere/pull/38449#pullrequestreview-3954236341)에서, 그래도 인덱스 이름이 길면 제한을 넘고 업그레이드하기 전에 만든 인덱스를 `DROP INDEX`나 `ALTER INDEX`로 찾지 못하게 된다고 지적했습니다. 그 뒤로 PostgreSQL과 openGauss는 63바이트, Oracle은 30바이트를 넘을 때만 이름을 줄이게 바꿨습니다. Oracle은 12.2부터 128바이트까지 되지만 이 코드는 버전을 보지 않고 30바이트에 맞춥니다. 테이블 이름 자리에 8자짜리 해시를 붙이고, 그래도 길면 인덱스 이름의 뒷부분을 자릅니다. 해시는 인덱스 이름과 테이블 이름으로 만들기 때문에 앞부분이 같은 긴 이름끼리도 구분됩니다.
 
-**PostgreSQL 회귀 예제: 85 → 63 UTF-8 바이트.** 같은 테스트 입력에 기존 생성 공식을 적용하면 85바이트이며, 개선된 결과는 63바이트로 검증됩니다. 특정 인덱스 이름의 길이 비교입니다. [테스트 입력과 결과 검증](https://github.com/apache/shardingsphere/blob/b41c843dfefe41038851d83db5b1e2a47ca88b39/infra/common/src/test/java/org/apache/shardingsphere/infra/metadata/database/schema/util/IndexMetaDataUtilsTest.java#L120-L125)
+줄인 이름에서 원래 인덱스 이름을 알아내야 할 때도 있습니다. 테이블 이름만 해시로 바뀌었으면 앞부분이 사용자가 지은 인덱스 이름 그대로입니다. 인덱스 이름의 뒷부분까지 잘렸을 때는 줄인 이름만 봐서는 원래 이름을 알 수 없습니다. 이때는 `CREATE TABLE` 문이나 기존 메타데이터에 있는 인덱스 이름을 같은 방식으로 하나씩 줄여 보고, DB에 있는 이름과 같은 것이 나오면 그것을 원래 이름으로 봅니다. 끝까지 없으면 줄인 이름을 그대로 씁니다.
 
-### 빈 입력에서 잘못 생성되던 NULL 행 수정
+SQL 재작성, 메타데이터 갱신, 데이터 파이프라인에서 모두 인덱스 이름을 쓰기 때문에 테스트까지 36개 파일을 고쳤습니다.
 
-PostgreSQL·openGauss의 윈도 집계가 빈 샤딩 입력에서 **NULL 1행을 반환하던 오류를 올바른 0행으로 수정**했습니다. [PR #38659](https://github.com/apache/shardingsphere/pull/38659)
+테스트에는 예전 방식으로 만들면 85바이트가 돼서 제한을 넘는 PostgreSQL 인덱스 이름을 넣었습니다. [테스트](https://github.com/apache/shardingsphere/blob/b41c843dfefe41038851d83db5b1e2a47ca88b39/infra/common/src/test/java/org/apache/shardingsphere/infra/metadata/database/schema/util/IndexMetaDataUtilsTest.java#L120-L125)
 
-원인은 파서에서 유실된 `OVER` 정보였습니다. 이 정보가 사라지면 바인더가 윈도 집계를 일반 집계로 분류하고 결과 병합 단계가 합성 행을 만들었습니다. 파서·바인더의 정보 전달을 수정하고 열 이름과 빈 결과 병합까지 회귀 검증했습니다.
+## `HASH_MOD` 샤딩에서 음수 키
 
-### 상관 서브쿼리의 잘못된 실행 계획 수정
+[PR #38327](https://github.com/apache/shardingsphere/pull/38327), 2026년 3월 병합
 
-SQL Federation에서 외부 쿼리의 열을 참조하는 `IN` 서브쿼리가 컴파일에 실패하는 문제를 해결했습니다. 상관 참조를 포함한 식이 스캔 내부로 잘못 내려가는 지점을 찾아 차단했습니다. [PR #38405](https://github.com/apache/shardingsphere/pull/38405)
+`HASH_MOD`는 값의 `hashCode()` 절댓값을 샤드 수로 나눈 나머지로 샤드를 고릅니다. Java에서 `Integer`와 `Long`의 `hashCode()`는 32비트 범위의 양수에서는 같지만 음수에서는 다릅니다. 그래서 -1을 `Integer`로 넣으면 1번 샤드로, `Long`으로 넣으면 0번 샤드로 갑니다.
 
-중첩된 식의 외부 참조까지 검사하되 일반 프로젝션을 하위 단계로 내려보내는 기존 최적화는 유지합니다. 규칙 단위·컴파일 통합 검증과 MySQL/PostgreSQL/openGauss를 대상으로 하는 SQL E2E 사례를 추가했습니다.
+`Long`이나 `BigInteger`도 32비트 정수 범위면 `Integer`로 바꿔 계산하는 옵션을 추가했습니다(`normalize-numeric-int-range`). 처음에는 옵션 없이 늘 그렇게 계산하게 했는데, 그러면 업그레이드한 뒤 이미 저장된 데이터를 못 찾을 수 있다고 메인테이너가 [리뷰](https://github.com/apache/shardingsphere/pull/38327#pullrequestreview-3886569650)에서 알려 줬습니다. 그래서 기본값이 꺼진 옵션으로 바꿨습니다.
 
-### 호환용 결과를 반환할 때 누락되던 SQL 실패 알림
+## 빈 테이블의 윈도 집계
 
-**2026년 9월 14일 병합** · [PR #39764](https://github.com/apache/shardingsphere/pull/39764)
+[PR #38659](https://github.com/apache/shardingsphere/pull/38659), 2026년 6월 병합
 
-RouteContract의 `SQLExecutionHook` 종료 처리를 점검하다, JDBC 실행이 실패한 뒤 호환용 결과를 반환하면서 훅에 종료 알림을 보내지 않는 경로를 발견했습니다. `finishFailure`를 호환 처리 앞으로 옮겨 원래 SQL 예외를 전달하고, 기존 trunk·worker 반환값과 일반 예외 전파 동작은 유지했습니다. [발견 경위와 수정 전 실패 재현](https://github.com/apache/shardingsphere/issues/39763)
+PostgreSQL에서 여러 샤드에 나뉜 빈 테이블에 `max(...) over (...)`를 실행하면 결과가 없어야 하는데 NULL이 한 줄 나왔습니다. 파서가 `OVER`를 빼먹어서 그 뒤로는 일반 `max()`로 처리됐고, 일반 집계는 빈 테이블에서도 한 줄을 돌려줍니다.
 
-**구현 범위: 운영 코드 1개와 테스트 1개, 총 2개 파일.** 운영 코드에서는 기존 콜백 호출의 위치를 옮겼습니다. 특정 경로의 실행 상태를 정확히 알리도록 고친 신뢰성 개선입니다.
+파서가 `OVER`를 남겨 두게 고쳤고, 바인더도 `OVER`가 붙은 집계는 일반 집계로 보지 않게 했습니다. openGauss 파서에도 같은 코드가 있다고 메인테이너가 리뷰에서 알려 줘서 함께 고쳤습니다.
 
-- **두 실행 경로 검증:** 기존 테스트를 trunk·worker 매개변수화 사례로 보강해 반환값, 원래 예외, 콜백 순서와 실패 알림 1회 전달을 확인했습니다. [회귀 테스트](https://github.com/apache/shardingsphere/blob/b13ad32b12ceb92868445c98dcc811dadf39ecc5/infra/executor/src/test/java/org/apache/shardingsphere/infra/executor/sql/execute/engine/driver/jdbc/JDBCExecutorCallbackTest.java#L74-L102)
-- **실행기 전체 테스트 196건 통과:** 공개 CI 기록이며 이번 회귀 사례와 기존 테스트를 포함한 수치입니다. 새 테스트 196개를 추가했다는 뜻은 아닙니다. [CI 실행](https://github.com/apache/shardingsphere/actions/runs/34171532124) · [메인테이너 승인](https://github.com/apache/shardingsphere/pull/39764#pullrequestreview-5195469387)
+## `IN` 서브쿼리 컴파일 오류
 
-대상은 ShardingSphere 실행기의 이종 DB 호환 처리 경로입니다. 단위 테스트로 검증했으며 별도의 실제 이종 DB·Proxy 환경 재현은 수행하지 않았습니다. RouteContract가 지원하는 ShardingSphere-JDBC 5.5.3·MySQL 환경에서도 같은 문제가 발생한다고 확인한 것은 아닙니다.
+[PR #38405](https://github.com/apache/shardingsphere/pull/38405), 2026년 6월 병합
 
-## 병합된 ShardingSphere PR 전체
+여러 DB에 걸친 쿼리를 실행하는 SQL Federation에서, 조인 없는 `IN` 서브쿼리의 SELECT 절에 바깥 쿼리의 컬럼을 쓰면 컴파일 오류가 났습니다. 최적화 규칙이 그 컬럼까지 테이블 스캔으로 푸시다운해서 생긴 오류라, 바깥 컬럼이 하나라도 있으면 그 SELECT 절은 푸시다운하지 않게 고쳤습니다.
 
-| 분류 | PR | 결과 |
-|---|---|---|
-| 런타임 | [#39764](https://github.com/apache/shardingsphere/pull/39764) | 호환용 결과 반환 전 SQL 실패 알림 누락 수정. 기존 trunk·worker 반환 동작 유지 |
-| 런타임 | [#38449](https://github.com/apache/shardingsphere/pull/38449) | 인덱스 이름 길이 제약 충족과 논리 메타데이터 복원 |
-| 런타임 | [#38659](https://github.com/apache/shardingsphere/pull/38659) | PostgreSQL/openGauss 윈도 집계의 빈 결과 정확성 회복 |
-| 런타임 | [#38405](https://github.com/apache/shardingsphere/pull/38405) | 상관 IN 서브쿼리에서 프로젝션을 하위 단계로 잘못 내려보내는 문제 수정 |
-| 런타임 | [#38327](https://github.com/apache/shardingsphere/pull/38327) | 선택형 HASH_MOD 정규화로 Integer·Long·BigInteger **3종**에서 정수 범위의 같은 값이 같은 샤드로 가도록 수정. 기존 동작은 기본값으로 유지 |
-| 런타임 | [#38187](https://github.com/apache/shardingsphere/pull/38187) | PostgreSQL 단항 NOT을 AST에 보존해 내부 서브쿼리의 샤딩 테이블 추출 가능 |
-| 런타임 | [#38223](https://github.com/apache/shardingsphere/pull/38223) | MySQL 제약 메타데이터 조회에 TABLE_SCHEMA 조건 추가 |
-| CI | [#38352](https://github.com/apache/shardingsphere/pull/38352) | 후속 E2E 작업에서 동일 소스 스냅샷 재사용, 불필요한 문서 파일 제외 |
-| 회귀 테스트 | [#38685](https://github.com/apache/shardingsphere/pull/38685) | 암호화 규칙 삭제·동일 이름 재생성·삭제 후 DML 검증. 런타임 코드 변경 없음 |
-| 문서 | [#38206](https://github.com/apache/shardingsphere/pull/38206) | DistSQL 3개 명령의 영어·중국어 문서 **6페이지** 추가 |
-| 문서 | [#39535](https://github.com/apache/shardingsphere/pull/39535) | 타인이 구현한 카테시안 라우팅 수정의 릴리스 노트 누락 보완 |
+## 실행 훅에 전달되지 않던 SQL 실패
 
-## CI 아카이브 크기
+[PR #39764](https://github.com/apache/shardingsphere/pull/39764), [이슈 #39763](https://github.com/apache/shardingsphere/issues/39763), 2026년 9월 병합
 
-**CI 정량 사례:** #38352의 새 소스 아카이브에서 불필요한 문서 파일을 제외했습니다. 로컬에서 비교한 아카이브 크기는 **약 109MB → 5.1MB, 약 95% 축소**됐습니다. 원 수치가 근삿값인 아카이브 크기 비교이며, CI 실행 시간·실패율 개선률은 측정하지 않았습니다. [공개 비교 기록과 명령](https://github.com/apache/shardingsphere/pull/38352#issuecomment-4011386704)
+ShardingSphere는 SQL 실행이 시작되고 끝날 때마다 `SQLExecutionHook`을 부릅니다. 그런데 앱이 ShardingSphere-Proxy에 MySQL 프로토콜로 접속하고 실제 데이터는 종류가 다른 DB에 있으면, Proxy가 일부 SQL의 오류를 미리 정해 둔 결과로 바꿔서 돌려줍니다. 이때 훅은 `start`만 호출되고 실패를 알리는 `finishFailure` 호출은 빠졌습니다. 오류를 바꾸기 전에 `finishFailure`부터 호출하도록 순서를 바꿨습니다.
 
-## 다른 프로젝트의 병합 기여
+제가 만드는 [RouteContract](./ROUTECONTRACT.ko.md)가 이 훅을 씁니다. `start`가 호출된 실행이면 끝날 때도 훅이 호출되는지 점검하다가 이 문제가 나왔습니다. [고친 코드의 단위 테스트](https://github.com/apache/shardingsphere/blob/b13ad32b12ceb92868445c98dcc811dadf39ecc5/infra/executor/src/test/java/org/apache/shardingsphere/infra/executor/sql/execute/engine/driver/jdbc/JDBCExecutorCallbackTest.java#L74-L102)
 
-**go-mysql-server:** 시스템 변수 숫자 타입 **4종**에 `NumberType`을 구현해 숫자 타입 판별과 인터페이스 호환성을 개선했습니다. 컴파일 시 인터페이스 검증과 숫자·문자열 타입 판별 검증을 추가했습니다. [병합 PR #3442](https://github.com/dolthub/go-mysql-server/pull/3442)
+## 나머지 PR
+
+| PR | 분류 | 내용 |
+| --- | --- | --- |
+| [#38187](https://github.com/apache/shardingsphere/pull/38187) | 코드 | PostgreSQL에서 `NOT` 안의 서브쿼리에 있는 샤딩 테이블 이름이 실제 이름으로 바뀌지 않아 쿼리가 실패하던 버그 수정 |
+| [#38223](https://github.com/apache/shardingsphere/pull/38223) | 코드 | MySQL 제약 조건 메타데이터를 읽는 쿼리에 `TABLE_SCHEMA` 조건 추가. 조건이 없으면 모든 스키마를 읽어서 테이블이 많을 때 DDL 응답이 늦어질 수 있었음 |
+| [#38352](https://github.com/apache/shardingsphere/pull/38352) | CI | E2E-SQL 워크플로에서 소스 체크아웃이 가끔 실패해, 뒤쪽 job 세 개는 앞 job이 올린 소스 아카이브를 받아 쓰게 함. 문서를 빼니 아카이브가 약 109MB에서 5.1MB로 줄었음(로컬 측정)([비교](https://github.com/apache/shardingsphere/pull/38352#issuecomment-4011386704)) |
+| [#38685](https://github.com/apache/shardingsphere/pull/38685) | 테스트 | 삭제한 암호화 규칙을 같은 이름으로 다시 만드는 테스트 추가 |
+| [#38206](https://github.com/apache/shardingsphere/pull/38206) | 문서 | DistSQL 명령 3개의 영어와 중국어 설명 추가 |
+| [#39535](https://github.com/apache/shardingsphere/pull/39535) | 문서 | 다른 기여자의 카테시안 라우팅 수정이 릴리스 노트에 빠져 있어 추가 |

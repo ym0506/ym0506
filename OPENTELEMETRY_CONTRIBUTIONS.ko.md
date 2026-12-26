@@ -1,26 +1,21 @@
-# OpenTelemetry 기여
+# OpenTelemetry Java Instrumentation 기여
 
-[프로필](./README.ko.md) · [전체 기여](./CONTRIBUTIONS.ko.md) · [English](./OPENTELEMETRY_CONTRIBUTIONS.md)
+[프로필](./README.md), [병합된 PR 전체](./CONTRIBUTIONS.ko.md), [English](./OPENTELEMETRY_CONTRIBUTIONS.md)
 
-## JDBC SQL 마스킹 설정이 무시되는 문제 수정
+## `OpenTelemetryDriver`가 JDBC 마스킹 설정을 읽지 않던 버그
 
-**원본 프로젝트에 병합 완료** · [#20020](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020) · 2026년 9월 13일 (KST)
+[PR #20020](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020), 2026년 9월 13일(한국 시간) 병합, 2.32.0부터 포함
 
-`OpenTelemetryDriver`는 `jdbc:otel:` 연결에서 JDBC 전용 SQL 마스킹 설정을 무시했습니다. Java 에이전트와 Spring Boot 통합에서는 이미 적용되던 설정이 드라이버 경로에서는 다르게 동작했습니다.
+Java 애플리케이션에 오픈소스인 OpenTelemetry Java Instrumentation을 붙이면 애플리케이션의 동작이 트레이스로 남습니다. 실행한 SQL도 스팬에 기록되는데, SQL에 적힌 값에는 개인정보가 섞일 수 있어서 기본으로 `SELECT ?`처럼 값을 가립니다. 마스킹 설정은 모든 DB에 쓰는 공통 설정과 JDBC에만 쓰는 설정이 따로 있습니다.
 
-**선언형 설정과 시스템 속성**에서 JDBC 전용 설정을 반영하도록 수정하고 공통 기본값과 기존 설정의 대체 규칙을 유지했습니다. 더 이상 사용을 권장하지 않는 설정을 적용할 때에도 전역 설정 대신 전달받은 `OpenTelemetry` 인스턴스의 `v3_preview` 값을 따르도록 고쳤습니다.
+그런데 `jdbc:otel:` 주소로 연결할 때 쓰는 `OpenTelemetryDriver`는 JDBC 전용 설정을 읽지 않았습니다. 공통 설정은 끄고 JDBC만 켜 두면 SQL이 `SELECT 'test-value'`처럼 값이 보이는 채로 기록됐습니다. 같은 설정이라도 Java 에이전트나 Spring Boot 스타터에서는 제대로 적용됐습니다.
 
-사용자 지정 인스턴스의 `v3_preview` 설정을 검증한 회귀 사례에서는 SQL 마스킹 설정에 따라 `SELECT ?`를 기록해야 하는데 `SELECT 'test-value'`가 기록됐습니다. 수정 후 실제 쿼리 반환 값은 유지하면서 스팬에 기록되는 SQL이 설정을 따르게 했습니다. [수정 전후 검증](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020#discussion_r3953704292)
+드라이버도 JDBC 전용 설정을 먼저 보고, 없으면 공통 설정을 보게 고쳤습니다. 선언형 설정이든 시스템 속성이든 순서는 같습니다. [고친 코드](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/723bbec482f2b30517862da16204ef900e0eed5f/instrumentation/jdbc/library/src/main/java/io/opentelemetry/instrumentation/jdbc/OpenTelemetryDriver.java#L80-L92)
 
-### 변경 범위와 검증
+GitHub Copilot의 자동 리뷰가 짚은 문제도 하나 같이 고쳤습니다. `v3_preview`를 켜면 이름이 바뀌기 전 설정은 무시해야 하는데, 켜져 있는지를 전역 설정에서 읽고 있었습니다. 드라이버에 넘긴 `OpenTelemetry` 인스턴스에서 읽도록 바꿨습니다. [리뷰 대화](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020#discussion_r3953704292)
 
-- **변경 파일 4개:** 운영 코드 2개와 테스트 2개. 드라이버와 공통 DB 설정 보조 코드를 수정했습니다.
-- **H2 회귀 사례 16개 추가:** 기본값, 설정 우선순위, 인스턴스별 `v3_preview` 설정의 동작을 검증합니다. 각 사례에서 실제 쿼리 결과와 스팬에 기록된 SQL을 함께 확인합니다.
-- **`DbConfig` 사례 2개 추가:** 더 이상 사용을 권장하지 않는 JDBC 설정이 `v3_preview` 활성화·비활성화에 따라 적용되는지 확인합니다.
-- **관련 테스트 실행 87건 통과:** DB 관측 규약의 기본·안정 모드에서 각각 신규 H2 사례 16개와 기존 드라이버 사례 22개를 실행하고, `DbConfig` 전체 11개를 검증한 기록입니다. 기존 테스트와 모드별 반복 실행을 포함한 수치입니다. [검증 기록](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020#discussion_r3953704292)
+### 테스트
 
-[병합된 구현](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/723bbec482f2b30517862da16204ef900e0eed5f/instrumentation/jdbc/library/src/main/java/io/opentelemetry/instrumentation/jdbc/OpenTelemetryDriver.java#L80-L92) · [H2 테스트](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/723bbec482f2b30517862da16204ef900e0eed5f/instrumentation/jdbc/library/src/test/java/io/opentelemetry/instrumentation/jdbc/OpenTelemetryDriverQuerySanitizationTest.java#L55-L179) · [메인테이너 승인](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020#pullrequestreview-5187716433) · [필수 CI 통과](https://github.com/open-telemetry/opentelemetry-java-instrumentation/actions/runs/34188337129/job/101954706842)
+H2 데이터베이스를 쓰는 테스트 메서드 5개를 추가했고, 설정을 바꿔 가며 모두 16번 실행됩니다. 기본값일 때, JDBC 설정과 공통 설정이 서로 다를 때, `v3_preview`를 켰을 때와 껐을 때를 각각 돌려 쿼리가 돌려준 값과 기록된 SQL을 확인합니다. 공통 설정 코드인 `DbConfig`에도 메서드 1개(2번 실행)를 추가했습니다. [H2 테스트](https://github.com/open-telemetry/opentelemetry-java-instrumentation/blob/723bbec482f2b30517862da16204ef900e0eed5f/instrumentation/jdbc/library/src/test/java/io/opentelemetry/instrumentation/jdbc/OpenTelemetryDriverQuerySanitizationTest.java#L55-L179)
 
-이 PR은 [JDBC 안정화 작업](https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/19644) 중 드라이버의 SQL 마스킹 설정 문제를 해결했습니다. 설정 우선순위와 하위 호환성을 다루고 실제 JDBC 데이터베이스에서 쿼리를 실행해 기록되는 SQL까지 검증했습니다.
-
-<sub>2026년 9월 14일 확인. 테스트 수치는 당시 회귀 검증 기록을 기준으로 합니다.</sub>
+메인테이너가 먼저 [JDBC 안정화 작업](https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/19644) 이슈에 적어 둔 버그이고, 이 PR에서는 그 이슈의 항목 중 드라이버의 마스킹 설정만 고쳤습니다.

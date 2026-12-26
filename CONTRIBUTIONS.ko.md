@@ -1,27 +1,28 @@
-# 오픈소스 기여
+# 오픈소스에 병합된 PR
 
-[프로필](./README.ko.md) · [English](./CONTRIBUTIONS.md)
+[프로필](./README.md), [English](./CONTRIBUTIONS.md)
 
-**외부 프로젝트 4곳에 PR 14건 병합.** 2026년 10월 26일 확인했습니다.
+2026년 12월 27일까지 외부 오픈소스 네 곳에 PR 14건이 병합됐습니다. 코드 수정이 10건, 문서가 2건이고 CI와 테스트가 1건씩입니다.
 
-**런타임 코드 변경 10건**, CI 개선 1건, 회귀 테스트 1건, 문서 2건입니다. 실제 제품 동작을 바꾼 기여와 이를 뒷받침하는 작업을 구분했습니다.
+| 2026년 | 프로젝트 | PR | 내용 |
+| --- | --- | --- | --- |
+| 10월 | Fineract | [#6731](https://github.com/apache/fineract/pull/6731) | 예금 이자 세금이 반올림 경계에 걸리면 1원 틀릴 때가 있던 문제. 대출 수수료 세금도 같은 함수를 써서 함께 바뀜. [자세히](./FINERACT_CONTRIBUTIONS.ko.md) |
+| 9월 | ShardingSphere | [#39764](https://github.com/apache/shardingsphere/pull/39764) | ShardingSphere-Proxy가 일부 SQL의 오류를 다른 결과로 바꿔 돌려줄 때 실행 훅에는 실패를 알리지 않던 문제(앱은 MySQL 프로토콜로 접속하고 데이터는 종류가 다른 DB에 있는 경우) |
+| 9월 | OpenTelemetry Java Instrumentation | [#20020](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020) | `jdbc:otel:` 드라이버가 JDBC 전용 마스킹 설정을 읽지 않던 문제. [자세히](./OPENTELEMETRY_CONTRIBUTIONS.ko.md) |
+| 8월 | ShardingSphere | [#39535](https://github.com/apache/shardingsphere/pull/39535) | 문서. 다른 기여자의 수정이 릴리스 노트에 빠져 있어 추가 |
+| 6월 | ShardingSphere | [#38659](https://github.com/apache/shardingsphere/pull/38659) | 빈 샤딩 테이블에 윈도 집계를 하면 0행이 아니라 NULL 1행이 나오던 문제(PostgreSQL, openGauss) |
+| 6월 | ShardingSphere | [#38449](https://github.com/apache/shardingsphere/pull/38449) | 인덱스 이름이 DB의 길이 제한을 넘던 문제(PostgreSQL, openGauss, Oracle) |
+| 6월 | ShardingSphere | [#38405](https://github.com/apache/shardingsphere/pull/38405) | 조인 없는 `IN` 서브쿼리가 SELECT 목록에서 바깥 쿼리의 컬럼을 쓰면 컴파일되지 않던 문제(SQL Federation) |
+| 5월 | ShardingSphere | [#38685](https://github.com/apache/shardingsphere/pull/38685) | 테스트. 삭제한 암호화 규칙을 같은 이름으로 다시 만드는 경우 |
+| 3월 | ShardingSphere | [#38352](https://github.com/apache/shardingsphere/pull/38352) | CI. E2E-SQL 워크플로에서 소스 체크아웃이 가끔 실패하던 문제 |
+| 3월 | ShardingSphere | [#38327](https://github.com/apache/shardingsphere/pull/38327) | `HASH_MOD` 샤딩에서 같은 음수가 `Integer`일 때와 `Long`일 때 다른 샤드로 가는 문제. 같은 샤드로 보내는 옵션 추가(기본값 꺼짐) |
+| 2월 | ShardingSphere | [#38223](https://github.com/apache/shardingsphere/pull/38223) | MySQL 제약 조건 메타데이터를 모든 스키마에서 읽던 문제. 테이블이 많으면 DDL 응답이 늦어질 수 있었음 |
+| 2월 | ShardingSphere | [#38206](https://github.com/apache/shardingsphere/pull/38206) | 문서. DistSQL 명령 3개의 설명(영어, 중국어) |
+| 2월 | ShardingSphere | [#38187](https://github.com/apache/shardingsphere/pull/38187) | `NOT` 안의 서브쿼리에서 샤딩 테이블 이름이 실제 이름으로 바뀌지 않아 쿼리가 실패하던 문제(PostgreSQL) |
+| 2월 | go-mysql-server | [#3442](https://github.com/dolthub/go-mysql-server/pull/3442) | 숫자형 시스템 변수 타입 4개가 숫자 타입으로 인식되지 않던 문제 |
 
-| 프로젝트 | 병합 | 기여와 근거 |
-| --- | --- | --- |
-| Apache Fineract | **1건** | 코어뱅킹 돈 계산 정확성: 원천징수·수수료 세금을 `double` 대신 `BigDecimal`로 정확히 계산하도록 수정하고 회귀 테스트 6개 추가. CI 중 발견한 불안정 E2E 테스트도 보고([FINERACT-2989](https://issues.apache.org/jira/browse/FINERACT-2989), 병합 수 제외). [PR #6731](https://github.com/apache/fineract/pull/6731) · [문제·수정·검증](./FINERACT_CONTRIBUTIONS.ko.md) |
-| Apache ShardingSphere | **11건** | SQL 정확성, 인덱스 이름 호환성, 선택형 숫자 라우팅, 실행 훅의 신뢰성, CI·테스트·문서. [전체 PR 목록과 상세 사례](./SHARDINGSPHERE_CONTRIBUTIONS.ko.md) |
-| OpenTelemetry Java instrumentation | **1건** | JDBC SQL 마스킹 설정과 인스턴스별 호환성. [PR #20020](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020) · [구현과 검증](./OPENTELEMETRY_CONTRIBUTIONS.ko.md) |
-| go-mysql-server | **1건** | 시스템 숫자 타입 **4종**에 `NumberType` 구현. 컴파일 시 인터페이스 검증과 숫자·문자열 타입 판별 검증 추가. [PR #3442](https://github.com/dolthub/go-mysql-server/pull/3442) |
+고친 코드는 OpenTelemetry Java Instrumentation 2.32.0, go-mysql-server 0.21.0부터 들어 있습니다. Fineract는 1.17.0에 들어갈 예정이고, ShardingSphere의 11건은 최신 릴리스 5.5.3(2026년 2월)에 아직 없습니다.
 
-## 기술적으로 다룬 문제
+ShardingSphere PR 중 다섯 건은 [원인과 수정 방법](./SHARDINGSPHERE_CONTRIBUTIONS.ko.md)을 따로 적었습니다. 제 개인 프로젝트인 [RouteContract](./ROUTECONTRACT.ko.md)의 PR은 뺐습니다.
 
-- **돈 계산 정확성:** 반올림 경계에 걸린 세액이 `double` 계산 때문에 1단위 적게 나오던 문제를 `BigDecimal` 정확 계산과 1회 반올림으로 수정. [#6731](https://github.com/apache/fineract/pull/6731)
-- **여러 구성 요소에 걸친 변경:** DDL 재작성·메타데이터 갱신·파이프라인 경로를 연결한 인덱스 이름 생성과 논리 이름 복원. [#38449](https://github.com/apache/shardingsphere/pull/38449)
-- **호환성 판단:** HASH_MOD 정규화는 선택형으로 추가하고 기존 라우팅 기본값을 보존. JDBC SQL 마스킹은 설정 우선순위와 인스턴스 경계를 반영. [#38327](https://github.com/apache/shardingsphere/pull/38327) · [#20020](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020)
-- **결과 정확성:** 빈 입력의 의미를 유지하도록 윈도 함수 정보를 보존하고, 상관 참조를 포함한 식이 실행 계획의 하위 단계로 잘못 내려가지 않도록 수정. [#38659](https://github.com/apache/shardingsphere/pull/38659) · [#38405](https://github.com/apache/shardingsphere/pull/38405)
-
-- **의존 라이브러리 조사:** RouteContract의 실행 훅을 점검하다 실패 알림 누락을 발견해 수정하고 병합했습니다. 회귀 테스트로 호환용 반환값 유지와 실패 알림 1회 전달을 확인했습니다. [#39764](https://github.com/apache/shardingsphere/pull/39764)
-
-파일 수는 변경 범위를, 바이트·행·타입 수는 고친 동작을, 테스트 수는 당시 검증 범위를 나타냅니다. 성능이나 운영 도입은 측정·근거가 있는 범위에서만 설명합니다.
-
-[RouteContract](./ROUTECONTRACT.ko.md)는 직접 개발·배포한 별도 라이브러리이며, 해당 저장소의 PR은 외부 프로젝트의 병합 수에 포함하지 않았습니다.
+실습 코드를 모아 둔 [imZhiYa/dev-lab](https://github.com/imZhiYa/dev-lab/pull/3)에도 README의 실행 명령을 고친 PR이 하나 병합됐지만 14건에서는 뺐습니다.

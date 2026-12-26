@@ -1,76 +1,64 @@
-# RouteContract — Project and Evidence
+# RouteContract test results
 
-[Profile](./README.md) · [한국어](./ROUTECONTRACT.ko.md) · [Repository / install](https://github.com/ym0506/routecontract)
+[Profile](./README.en.md), [repository and install guide](https://github.com/ym0506/routecontract), [한국어](./ROUTECONTRACT.ko.md)
 
-**A Java test library that detects changed DB execution patterns behind unchanged business results.**
+RouteContract is a Java test library that I'm building. It checks how many SQL executions a query causes and which databases they run on. If either doesn't match what the test allows, the test fails, even if the query still returns the same result.
 
-RouteContract captures physical JDBC execution attempts reported by ShardingSphere-JDBC's `SQLExecutionHook` for a named application operation and compares them with a reviewed manifest. It adds execution budgets, data-source checks, and rewritten-SQL structure checks alongside existing business-result assertions, with Markdown and JSON review reports.
+In a test, you wrap the code under test in `RouteContract.capture`, and that code counts as one operation. While that code runs, RouteContract records the JDBC executions that ShardingSphere-JDBC reports through its `SQLExecutionHook`. You can set limits on executions and data sources for each operation, and you can also compare an operation with a manifest file approved earlier. That comparison includes the alias given to each data source, a hash of the rewritten SQL, and the number and types of its parameters. Differences are written to Markdown and JSON reports.
 
-[Run the real MySQL demo on GitHub](https://github.com/ym0506/routecontract/blob/main/docs/first-project.md#try-in-your-browser). The workflow runs the database test in your fork.
+If you fork the repository, you can [run the MySQL test on GitHub Actions](https://github.com/ym0506/routecontract/blob/main/docs/first-project.md#try-in-your-browser) without installing anything.
 
-## Same result, different execution
+## A query that started running twice
 
-| Fixed real-MySQL fixture | Approved query | Changed query |
+| MySQL test case | Approved query | Changed query |
 | --- | --- | --- |
-| Returned business row | `(201, 3, PAID)` | Unchanged |
-| Observed JDBC execution attempts / data sources | 1 / 1 | 2 / 2 |
-| Contract result | `MATCH` | Rejected with `RCM201` · `RCM202` |
+| Query result | `(201, 3, PAID)` | Same |
+| JDBC executions / data sources | 1 / 1 | 2 / 2 |
+| Verdict | `MATCH` | Fails with `RCM201`, `RCM202` |
 
-Both queries pass the existing result assertion. RouteContract fails CI when the change exceeds the declared attempt or data-source budget. Intentional changes require a person to review the diff and update the approved baseline. The `1→2` result demonstrates regression detection, not a performance improvement. [v0.1.4 public consumer verification](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central.md#public-consumer-verification)
+This test allows one execution and one data source, and the changed query goes over both limits. A test that only checks the result would pass for the changed query too. If the change was intended, someone reviews the difference and approves a new manifest. [v0.1.4 test using the package from Maven Central](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central.md#public-consumer-verification)
 
-[Recorded manifests](https://github.com/ym0506/routecontract/tree/a1eb22087eaf3a49e894d12ba56516efac99343f/examples/manifests) · [Example CI report](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/docs/evidence/ci-review-report-example.md)
+[Manifest files](https://github.com/ym0506/routecontract/tree/a1eb22087eaf3a49e894d12ba56516efac99343f/examples/manifests), [example CI report](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/docs/evidence/ci-review-report-example.md)
 
-## Same count, wrong destination
+## A row that went to the wrong database
 
-In an independent MySQL reproduction of a previously reported ShardingSphere defect, **one affected row and one execution attempt** still meant a write reached `shadow` instead of the expected `primary`. An expected-data-source assertion rejected it; direct reads of both target databases confirmed the destination. Normal `INSERT VALUES` cases provided controls.
+This experiment reproduces, on MySQL, a ShardingSphere bug that someone else had reported. With shadow routing based on a column value, one row inserted with `INSERT ... SELECT` ended up in `shadow` when it should have gone to `primary`. There was only one execution, so the count didn't show the problem. Comparing the data source did, and reading both databases confirmed where the row had gone.
 
-The [reproduction and expected CI failure](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/experiments/shadow-insert-select/README.md) use published RouteContract 0.1.3 and ShardingSphere-JDBC 5.5.3. **thswlsqls** authored the [original issue #39750](https://github.com/apache/shardingsphere/issues/39750) and proposed fix; my contribution here is the released-version reproduction and contract demonstration.
+The [reproduction](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/experiments/shadow-insert-select/README.md) uses RouteContract 0.1.3 and ShardingSphere-JDBC 5.5.3. GitHub user `thswlsqls` reported the bug in [issue #39750](https://github.com/apache/shardingsphere/issues/39750), and their fix, [#39751](https://github.com/apache/shardingsphere/pull/39751), was merged in September 2026.
 
-## Application code, isolated experiments
+## Experiments with code from public projects
 
-Three experiments use selected code from public projects with RouteContract 0.1.3
-and synthetic data. Each asks which execution property the test needs to check.
+I took some code from three projects that were public at the time and ran it on synthetic data with RouteContract 0.1.3. None of the three has adopted RouteContract, and one of them, scg-dynamic-admin, is no longer available on GitHub.
 
-| Project inputs | Observation | Testing decision |
+| Code used | Result | What it showed |
 | --- | --- | --- |
-| Egon-COLA routing classes and rules | Same row and one attempt; the observed data-source alias changes. Reordering the map and restoring it both match. | Compare source identity when counts cannot express the requirement. |
-| SCG mapper, entity and configuration | Two existing queries return the same order with one versus eight observed attempts. | Choose a budget per operation; a difference alone does not establish a regression. |
-| CityPulse existing integration test | One patched test passes; its final lookup reports two attempts across one observed alias. | Add capture alongside existing result assertions; no application baseline was approved. |
+| Egon-COLA routing classes and rules | I put the same row in two PostgreSQL databases and deliberately swapped the databases in the routing configuration. The result and the execution count stayed the same and only the data source changed. | The execution count alone would miss this, so the test also has to compare which data source was used. |
+| scg-dynamic-admin mapper, entity and configuration | Two existing queries fetch the same order record, one with a single execution and the other with eight. | A higher count isn't necessarily wrong, so the limit has to be set per operation. |
+| CityPulse integration test | I added recording code to one existing test, and the test passes. I didn't run the original version separately. The test's last order lookup reads CityPulse's own routing table and then the order table, and the recording shows two executions on one data source. | RouteContract can be added to an existing test. |
 
-These are author-run evaluations, not independently completed integrations or production results. The recorded 0.1.3 Java 21/PostgreSQL paths retain their original limits; current Java 17/21 support is separately verified below. [Source revisions, commands and observations](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/application-evaluations.md).
+[Source revisions, commands and results](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/application-evaluations.md).
 
-## Verified results
+## Tests for version 0.1.4
 
-| Check | Result | Conditions and evidence |
+| Check | Result | Notes |
 | --- | --- | --- |
-| v0.1.4 Java/MySQL source tests | **64 passed**, zero failures, errors, or skips | [Immutable release test summary](https://github.com/ym0506/routecontract/releases/download/v0.1.4/test-summary.txt) |
-| Structural determinism | **8 cases × 20 repetitions = 160 captures**, one signature per case | Fixed corpus in v0.1.4. [Release source](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/examples/mysql/src/test/java/io/github/ym0506/routecontract/example/ObservedExecutionRegressionCorpusMySqlTest.java#L414) |
-| Operation attribution | **20 pairs** of concurrently open caller scopes, **zero mixed captures** | Single-attempt and fan-out pairs in v0.1.4. [Release source](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/examples/mysql/src/test/java/io/github/ym0506/routecontract/example/OperationCorrelationMySqlTest.java#L190) |
-| Public v0.1.4 consumers | **4 environments: Maven/Gradle × Java 17/21** | MySQL match → expected rejection → restored match, using the public JAR. [Runtime evidence](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central/first-project-java17-java21.json) |
+| v0.1.4 Java and MySQL tests, run from source | 64 passed, no failures or skips | [Release test summary](https://github.com/ym0506/routecontract/releases/download/v0.1.4/test-summary.txt) |
+| Repeated runs of the same SQL give the same record | 8 cases, 20 runs each. In every case, all 20 runs gave the same record | Only these 8 cases were checked. [Release source](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/examples/mysql/src/test/java/io/github/ym0506/routecontract/example/ObservedExecutionRegressionCorpusMySqlTest.java#L414) |
+| Records of concurrent operations stay separate | 20 pairs of operations, with the two in each pair recorded at the same time. Nothing was recorded under the wrong operation | The test does not force the hook calls themselves to overlap in time. [Release source](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/examples/mysql/src/test/java/io/github/ym0506/routecontract/example/OperationCorrelationMySqlTest.java#L190) |
+| Installing v0.1.4 from Maven Central | Passed with Maven and Gradle on Java 17 and 21, four combinations | Checked in order: a match, a failure after a deliberate change, and a match again after the change was undone. [Results (JSON)](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central/first-project-java17-java21.json) |
 
-The [v0.1.4 release run](https://github.com/ym0506/routecontract/actions/runs/34681713954) and separate [public-consumer run](https://github.com/ym0506/routecontract/actions/runs/34779973994) passed against ShardingSphere-JDBC 5.5.3 and MySQL 8.4.11.
+The GitHub Actions runs for [the v0.1.4 release](https://github.com/ym0506/routecontract/actions/runs/34681713954) and [the published package](https://github.com/ym0506/routecontract/actions/runs/34779973994) passed on ShardingSphere-JDBC 5.5.3 and MySQL 8.4.11.
 
-The 160 captures repeat eight fixed cases; they are not 160 distinct scenarios. The concurrent-scope check did not force or measure temporal overlap between physical callbacks. Consumer runs verify distribution and do not establish external adoption.
+## How it differs from other tools
 
-## What the library adds
+A JDBC tool such as datasource-proxy can see a change in executions or data sources too, if it wraps every physical DataSource. In addition, RouteContract groups executions by operation, compares them with an approved manifest, and decides whether CI passes or fails. [Comparison with datasource-proxy](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/docs/empirical-comparison.md)
 
-RouteContract packages **operation correlation → data-minimized manifests → reviewed-baseline comparison → CI checks and reports**. Generic JDBC tools can observe the same change around physical DataSources; the library supplies the comparison and review workflow. [Measured datasource-proxy comparison](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/docs/empirical-comparison.md)
+## A fix merged into ShardingSphere
 
-**v0.1.4 maintenance:** fixed inconsistent diagnostic snapshots when a failure callback overlaps capture closure. One immutable atomic state now publishes the outcome and exception class together, preserving first-terminal-wins. The new unit test reproduced the old failure before the fix. [Implementation and validation #95](https://github.com/ym0506/routecontract/pull/95)
-
-## From a hook audit to a merged upstream fix
-
-Checking the execution information used by RouteContract led to a ShardingSphere defect: a compatibility result could be returned without notifying hooks of the SQL execution failure. I [reported the defect in issue #39763](https://github.com/apache/shardingsphere/issues/39763) and submitted a regression test and a fix that preserves existing return values while reporting failure; [PR #39764 was merged](https://github.com/apache/shardingsphere/pull/39764).
-
-The change is one callback relocation plus regression coverage for two execution paths. [Implementation scope, review, and verification](./SHARDINGSPHERE_CONTRIBUTIONS.md#failure-notification-before-compatibility-fallback).
-
-This was a unit-level investigation of ShardingSphere's heterogeneous compatibility path. RouteContract's released support remains the exact JDBC scope below.
+In ShardingSphere-Proxy, the execution hook that RouteContract uses sometimes wasn't notified when a SQL statement failed. My [PR #39764](https://github.com/apache/shardingsphere/pull/39764), now merged, fixes that. The problem doesn't happen in ShardingSphere-JDBC, which is what RouteContract supports. [Details](./SHARDINGSPHERE_CONTRIBUTIONS.md#sql-failures-the-execution-hook-missed)
 
 ## Release and supported scope
 
-**v0.1.4 is published on Maven Central:** `io.github.ym0506.routecontract:routecontract-shardingsphere-5.5:0.1.4`. [Stable release](https://github.com/ym0506/routecontract/releases/tag/v0.1.4) · [Install](https://github.com/ym0506/routecontract#install-014) · [Public files and consumer verification](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central.md)
+v0.1.4 is on Maven Central: `io.github.ym0506.routecontract:routecontract-shardingsphere-5.5:0.1.4`. [Stable release](https://github.com/ym0506/routecontract/releases/tag/v0.1.4), [install](https://github.com/ym0506/routecontract#install-014), [published files and install check](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central.md)
 
-- **Supported:** Java 17/21 · exact ShardingSphere-JDBC 5.5.3 · synchronous, non-batch `PreparedStatement`.
-- **Observation boundary:** hook-reported physical JDBC execution attempts and structure. These results do not establish a complete route plan, transaction commit, latency, or production throughput.
-
-<sub>Checked: 2026-09-14. v0.1.4 source: a1eb220; public-consumer records: 221014c. Earlier 0.1.3 experiments remain labeled separately.</sub>
+It supports synchronous `PreparedStatement` calls on Java 17 and 21 with ShardingSphere-JDBC 5.5.3. Batches are not supported. It only sees what the hook reports, such as the number of executions, their data sources, the SQL and its parameters. It can't show the full route plan, whether a transaction committed, or how long anything took.
