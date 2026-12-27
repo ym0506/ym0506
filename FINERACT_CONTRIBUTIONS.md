@@ -8,7 +8,7 @@
 
 Apache Fineract is an open-source core banking system for loans, savings and accounting. Withholding tax on savings interest is calculated by `splitTax` and `splitTaxData` in `TaxUtils`. The first dates from 2016 and the second from 2022, and both multiplied the amount by the rate in `double`, divided by 100, and then rounded. Tax on loan charges goes through `splitTax` too.
 
-A `double` can't hold a decimal like 1.4 exactly. When the exact result lands on a rounding boundary, the calculated value can end up slightly below or above it. For example, a result that should be 73.5 comes out as 73.49999999999999 and one that should be 16.5 comes out as 16.500000000000004, and both then round the wrong way.
+A `double` can't hold a decimal like 1.4 exactly. When the exact result lands on a rounding boundary, the calculated value can end up slightly below or above it. For example, a result that should be 73.5 comes out as 73.49999999999999 and one that should be 16.5 comes out as 16.500000000000004, and both then round the wrong way. HALF_EVEN in the table rounds a tie to the even digit, so 73.5 should become 74 and 16.5 should become 16.
 
 | Amount × rate | Exact | Rounding | Correct tax | Before |
 |---|---|---|---|---|

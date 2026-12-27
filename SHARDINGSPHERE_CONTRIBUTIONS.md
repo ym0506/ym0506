@@ -2,7 +2,7 @@
 
 [Profile](./README.en.md), [all merged PRs](./CONTRIBUTIONS.md), [한국어](./SHARDINGSPHERE_CONTRIBUTIONS.ko.md)
 
-I have 11 merged pull requests in ShardingSphere. Seven are code changes. The other four are a CI fix, a set of tests and two documentation changes. The latest release is 5.5.3, from February 2026, and none of the 11 are in it.
+ShardingSphere is Java middleware that spreads data across several databases (sharding). I have 11 merged pull requests in it. Seven are code changes. The other four are a CI fix, a set of tests and two documentation changes. The latest release is 5.5.3, from February 2026, and none of the 11 are in it.
 
 The five bigger ones are explained below, and the others are in the table at the end. Of the five, the fixes for index names, window aggregates and the execution hook have only been tested without a real database.
 

@@ -23,9 +23,9 @@ The 1,500,000 won that was moved is frozen too, but the demo does not refund tha
 
 ## Working out the expiry date
 
-The last day of the two months is usually found by adding two months to the day after the notice and subtracting one day. Near the end of a month this can go wrong. For a notice on July 30, counting starts on July 31. The usual method makes September 29 the last day, but September has no 31st, so the two months end on its last day, September 30, and the claim expires on October 1. If the last day falls on a weekend or a public holiday, it moves to the next working day (Civil Act, Articles 160 and 161).
+The last day of the two months is usually found by adding two months to the day after the notice and subtracting one day. Near the end of a month this can go wrong. For a notice on July 30, counting starts on July 31. The usual method goes from July 31 to September 30 and then back one day, to September 29. But September has no 31st, so the two months end on its last day, September 30, and the claim expires the day after, October 1. If the last day falls on a weekend or a public holiday, it moves to the next working day (Civil Act, Articles 160 and 161).
 
-The result was compared with nine cases from published court and administrative appeal decisions, and eight gave the same date. The other one, a notice posted on November 30, was a day off, and it will take more notices posted on the last day of February, June 30 or November 30 to tell which date is right. Three of the eight decisions don't state the expiry date, so they were compared with the day the expiry was posted or announced. One of those three also gives two different notice dates, and the one in its findings of fact was used.
+The result was compared with nine cases from published court and administrative appeal decisions, and eight gave the same date. The other one, a notice posted on November 30, was a day off. To tell which date is right, I need more notices posted on month ends like that one (the last day of February, June 30, November 30). Three of the eight decisions don't state the expiry date, so they were compared with the day the expiry was posted or announced. One of those three also gives two different notice dates, and the one in its findings of fact was used.
 
 ## A freeze and a withdrawal at the same time
 
@@ -40,11 +40,11 @@ If a withdrawal reads the balance without a lock and a freeze commits right afte
 
 ## Splitting the refund to the last won
 
-If the money left is less than the losses, it is split in proportion to the losses. Each share is rounded down, and the won left over go one at a time to the shares that lost the largest fractions. Rounding to the nearest won can leave a total that doesn't match: in 100,000 synthetic cases it happened 18,064 times. About a quarter of those 100,000 had enough money to pay every loss in full. I couldn't find out how the regulator handles amounts below 1 won.
+If the money left is less than the losses, it is split in proportion to the losses. Each share is rounded down, and the won left over go one at a time to the shares that lost the largest fractions. Rounding to the nearest won can leave a total that doesn't match: in 100,000 synthetic cases it happened 18,064 times. About a quarter of the cases had enough money to pay every loss in full, so rounding could not affect them. I couldn't find out how the regulator handles amounts below 1 won.
 
 ## No response after a refund is sent
 
-The refund is stored as `UNKNOWN` and is not sent again right away. It can be sent again, under the same number, only after a query to the transfer network shows no payment. When the simulated network gets a number it has already paid, it does not pay again. The query does not run on its own. For now only the demo code and the tests call it.
+The refund is stored as `UNKNOWN` and is not sent again right away. It can be sent again, with the number given to the first request, only after a query to the transfer network shows no payment. When the simulated network gets a number it has already paid, it does not pay again. The query does not run on its own. For now only the demo code and the tests call it.
 
 ## Problems still open
 

@@ -2,7 +2,7 @@
 
 [Profile](./README.en.md), [repository and install guide](https://github.com/ym0506/routecontract), [한국어](./ROUTECONTRACT.ko.md)
 
-RouteContract is a Java test library that I'm building. It checks how many SQL executions a query causes and which databases they run on. If either doesn't match what the test allows, the test fails, even if the query still returns the same result.
+RouteContract is a Java test library that I'm building. It is added to the existing integration tests of a project that uses ShardingSphere-JDBC, which spreads data across several databases. It checks how many SQL executions a query causes and which databases they run on. If either doesn't match what the test allows, the test fails, even if the query still returns the same result.
 
 In a test, you wrap the code under test in `RouteContract.capture`, and that code counts as one operation. While that code runs, RouteContract records the JDBC executions that ShardingSphere-JDBC reports through its `SQLExecutionHook`. You can set limits on executions and data sources for each operation, and you can also compare an operation with a manifest file approved earlier. That comparison includes the alias given to each data source, a hash of the rewritten SQL, and the number and types of its parameters. Differences are written to Markdown and JSON reports.
 
@@ -16,7 +16,7 @@ If you fork the repository, you can [run the MySQL test on GitHub Actions](https
 | JDBC executions / data sources | 1 / 1 | 2 / 2 |
 | Verdict | `MATCH` | Fails with `RCM201`, `RCM202` |
 
-This test allows one execution and one data source, and the changed query goes over both limits. A test that only checks the result would pass for the changed query too. If the change was intended, someone reviews the difference and approves a new manifest. [v0.1.4 test using the package from Maven Central](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central.md#public-consumer-verification)
+This test allows one execution and one data source. In the changed query, `user_id = ?` became `user_id BETWEEN ? AND ?`. It returns the same order but reads both databases, so it goes over the limit on executions (`RCM201`) and the limit on data sources (`RCM202`). A test that only checks the result would pass for the changed query too. If the change was intended, someone reviews the difference and approves a new manifest. [v0.1.4 test using the package from Maven Central](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central.md#public-consumer-verification)
 
 [Manifest files](https://github.com/ym0506/routecontract/tree/a1eb22087eaf3a49e894d12ba56516efac99343f/examples/manifests), [example CI report](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/docs/evidence/ci-review-report-example.md)
 

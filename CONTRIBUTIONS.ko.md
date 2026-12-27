@@ -2,12 +2,12 @@
 
 [프로필](./README.md), [English](./CONTRIBUTIONS.md)
 
-2026년 12월 27일까지 외부 오픈소스 네 곳에 PR 14건이 병합됐습니다. 코드 수정이 10건, 문서가 2건이고 CI와 테스트가 1건씩입니다.
+2026년 12월 27일까지 외부 오픈소스 네 곳에 PR 14건이 병합됐습니다. 코드 수정이 10건, 문서가 2건이고 CI와 테스트가 1건씩입니다. 그중 11건이 들어간 ShardingSphere는 데이터를 여러 DB에 나눠 저장(샤딩)하는 Java 미들웨어입니다.
 
 | 2026년 | 프로젝트 | PR | 내용 |
 | --- | --- | --- | --- |
 | 10월 | Fineract | [#6731](https://github.com/apache/fineract/pull/6731) | 예금 이자 세금이 반올림 경계에 걸리면 1원 틀릴 때가 있던 문제. 대출 수수료 세금도 같은 함수를 써서 함께 바뀜. [자세히](./FINERACT_CONTRIBUTIONS.ko.md) |
-| 9월 | ShardingSphere | [#39764](https://github.com/apache/shardingsphere/pull/39764) | ShardingSphere-Proxy가 일부 SQL의 오류를 다른 결과로 바꿔 돌려줄 때 실행 훅에는 실패를 알리지 않던 문제(앱은 MySQL 프로토콜로 접속하고 데이터는 종류가 다른 DB에 있는 경우) |
+| 9월 | ShardingSphere | [#39764](https://github.com/apache/shardingsphere/pull/39764) | ShardingSphere-Proxy가 일부 SQL의 실패를 실행 훅(`SQLExecutionHook`)에 알리지 않던 문제 |
 | 9월 | OpenTelemetry Java Instrumentation | [#20020](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020) | `jdbc:otel:` 드라이버가 JDBC 전용 마스킹 설정을 읽지 않던 문제. [자세히](./OPENTELEMETRY_CONTRIBUTIONS.ko.md) |
 | 8월 | ShardingSphere | [#39535](https://github.com/apache/shardingsphere/pull/39535) | 문서. 다른 기여자의 수정이 릴리스 노트에 빠져 있어 추가 |
 | 6월 | ShardingSphere | [#38659](https://github.com/apache/shardingsphere/pull/38659) | 빈 샤딩 테이블에 윈도 집계를 하면 0행이 아니라 NULL 1행이 나오던 문제(PostgreSQL, openGauss) |

@@ -2,12 +2,12 @@
 
 [Profile](./README.en.md), [한국어](./CONTRIBUTIONS.ko.md)
 
-I have 14 merged pull requests in four open-source projects that aren't my own. Ten are code changes. The other four are a CI fix, a set of tests and two documentation changes. I last checked this list on December 27, 2026.
+I have 14 merged pull requests in four open-source projects that aren't my own. Ten are code changes. The other four are a CI fix, a set of tests and two documentation changes. Eleven are in ShardingSphere, Java middleware that spreads data across several databases (sharding). I last checked this list on December 27, 2026.
 
 | 2026 | Project | PR | Problem fixed or change made |
 | --- | --- | --- | --- |
 | Oct | Fineract | [#6731](https://github.com/apache/fineract/pull/6731) | Withholding tax on savings interest could be off by 1 won at rounding boundaries. Tax on loan charges is calculated by the same function, so this fix changed those results too. [Details](./FINERACT_CONTRIBUTIONS.md) |
-| Sep | ShardingSphere | [#39764](https://github.com/apache/shardingsphere/pull/39764) | When ShardingSphere-Proxy replaced the error from a failed SQL statement with a fallback result, the execution hook was not notified of the failure. This happened when an app used the MySQL protocol and the data was in a different type of database |
+| Sep | ShardingSphere | [#39764](https://github.com/apache/shardingsphere/pull/39764) | ShardingSphere-Proxy did not report some failed SQL statements to the execution hook (`SQLExecutionHook`) |
 | Sep | OpenTelemetry Java Instrumentation | [#20020](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/20020) | The `jdbc:otel:` driver ignored the JDBC-only setting for SQL sanitization. [Details](./OPENTELEMETRY_CONTRIBUTIONS.md) |
 | Aug | ShardingSphere | [#39535](https://github.com/apache/shardingsphere/pull/39535) | Docs. Added a missing release note for another contributor's fix |
 | Jun | ShardingSphere | [#38659](https://github.com/apache/shardingsphere/pull/38659) | A window aggregate on an empty sharded table returned one NULL row instead of no rows (PostgreSQL, openGauss) |

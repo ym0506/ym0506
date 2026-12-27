@@ -2,7 +2,7 @@
 
 [프로필](./README.md), [저장소와 설치 방법](https://github.com/ym0506/routecontract), [English](./ROUTECONTRACT.md)
 
-제가 만드는 Java 테스트 라이브러리입니다. SQL 실행 횟수나 실행된 DB가 미리 정한 기준에서 벗어나면, 조회 결과가 같아도 테스트가 실패합니다.
+제가 만드는 Java 테스트 라이브러리입니다. 데이터를 여러 DB에 나눠 저장하는 ShardingSphere-JDBC를 쓰는 프로젝트에서, 기존 통합 테스트에 붙여 씁니다. SQL 실행 횟수나 실행된 DB가 미리 정한 기준에서 벗어나면, 조회 결과가 같아도 테스트가 실패합니다.
 
 테스트에서 확인할 코드를 `RouteContract.capture`로 감싸면 작업 하나가 되고, 그 코드가 실행되는 동안 ShardingSphere-JDBC가 `SQLExecutionHook`으로 알려 주는 JDBC 실행이 기록됩니다. 작업마다 실행 횟수와 데이터 소스 수의 상한을 정할 수 있고, 미리 승인해 둔 기록 파일과 비교할 수도 있습니다. 파일과 비교할 때는 데이터 소스마다 정해 둔 별칭과 재작성된 SQL의 해시, 파라미터의 개수와 타입까지 봅니다. 달라진 내용은 Markdown과 JSON 리포트로 남습니다.
 
@@ -16,7 +16,7 @@
 | JDBC 실행 / 데이터 소스 | 1회 / 1개 | 2회 / 2개 |
 | 판정 | `MATCH` | `RCM201`, `RCM202`로 실패 |
 
-이 테스트에서는 실행 횟수와 데이터 소스 수의 상한을 각각 1로 두었습니다. 바뀐 조회는 결과가 같아도 실행 2회, 데이터 소스 2개로 두 상한을 모두 넘어 실패합니다. 일부러 바꾼 것이면 차이를 확인하고 승인 파일을 새로 만듭니다. [Maven Central에서 받은 v0.1.4로 확인한 기록](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central.md#public-consumer-verification)
+이 테스트에서는 실행 횟수와 데이터 소스 수의 상한을 각각 1로 두었습니다. 바뀐 조회는 조건을 `user_id = ?`에서 `user_id BETWEEN ? AND ?`로 바꾼 것입니다. 같은 주문이 나오지만 두 DB를 모두 조회해서 실행 횟수 상한(`RCM201`)과 데이터 소스 수 상한(`RCM202`)을 둘 다 넘습니다. 일부러 바꾼 것이면 차이를 확인하고 승인 파일을 새로 만듭니다. [Maven Central에서 받은 v0.1.4로 확인한 기록](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/evidence/release-0.1.4-central.md#public-consumer-verification)
 
 [실제 실행 기록 파일](https://github.com/ym0506/routecontract/tree/a1eb22087eaf3a49e894d12ba56516efac99343f/examples/manifests), [CI 리포트 예시](https://github.com/ym0506/routecontract/blob/a1eb22087eaf3a49e894d12ba56516efac99343f/docs/evidence/ci-review-report-example.md)
 
@@ -34,7 +34,7 @@ RouteContract를 쓰고 있지 않은 공개 프로젝트 세 곳에서 코드 �
 | --- | --- | --- |
 | Egon-COLA의 라우팅 클래스와 규칙 | PostgreSQL 데이터베이스 두 개에 같은 행을 넣고 DB 배정을 일부러 맞바꿈. 조회 결과와 실행 횟수는 그대로이고 데이터 소스만 달라짐. | 실행 횟수만 비교해서는 이런 변경을 잡지 못합니다. |
 | scg-dynamic-admin의 매퍼, 엔티티, 설정 | 원래 있던 조회 두 개가 같은 주문을 돌려주는데 하나는 1회, 하나는 8회 실행됨. | 원래 여러 번 실행되는 조회도 있어 모든 작업에 같은 기준을 쓸 수 없습니다. |
-| CityPulse의 통합 테스트 | 테스트 1개에 기록하는 코드를 넣고 돌려 보니 통과함(원래 테스트는 따로 돌리지 않음). 그 테스트의 마지막 주문 조회는 CityPulse가 따로 둔 라우팅 테이블을 읽고 나서 주문 테이블을 읽는데, 기록에는 데이터 소스 1개에서 2회 실행된 것으로 나옴. | 원래 있던 테스트에도 붙일 수 있습니다. |
+| CityPulse의 통합 테스트 | 테스트 1개에 기록하는 코드를 넣고 돌려 보니 통과함(원래 테스트는 따로 돌리지 않음). 마지막 주문 조회는 라우팅 테이블과 주문 테이블을 차례로 읽어서, 데이터 소스 1개에서 2회 실행으로 기록됨. | 원래 있던 테스트에도 붙일 수 있습니다. |
 
 [가져온 소스와 재현 명령, 결과](https://github.com/ym0506/routecontract/blob/221014cb01eaa4a1be67e2a941ea665ef24f0a4b/docs/application-evaluations.ko.md)
 

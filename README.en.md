@@ -13,7 +13,7 @@ Fineract is an open-source core banking system. It used `double` to calculate th
 When a Korean bank freezes an account used in a scam, the financial regulator posts a public notice. Two months later the account holder's claim to the money expires, and what is left goes back to the victims. A classmate and I built this process with Oracle PL/SQL and Spring Boot. I was responsible for the date calculations, the procedures from the freeze to the refund, and the transactions and locking.
 
 - In one test, a freeze and a withdrawal hit each of 3,000 synthetic accounts at the same time. With the lock taken out for comparison, frozen money left 1,327 accounts. With code that locks the account row before reading it, none got out.
-- If no response comes back after a refund is sent, it is stored as `UNKNOWN`. It can be sent again, under the same number, only after a query to the simulated transfer network shows no payment.
+- If no response comes back after a refund is sent, it is stored as `UNKNOWN`. It can be sent again, with the number given to the first request, only after a query to the simulated transfer network shows no payment.
 
 The repository is private because it is coursework. The [capstone notes](./CAPSTONE.md) have the demo case, the test results and the problems still open.
 
