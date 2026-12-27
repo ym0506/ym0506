@@ -25,11 +25,11 @@ The 1,500,000 won that was moved is frozen too, but the demo does not refund tha
 
 The last day of the two months is usually found by adding two months to the day after the notice and subtracting one day. Near the end of a month this can go wrong. For a notice on July 30, counting starts on July 31. The usual method goes from July 31 to September 30 and then back one day, to September 29. But September has no 31st, so the two months end on its last day, September 30, and the claim expires the day after, October 1. If the last day falls on a weekend or a public holiday, it moves to the next working day (Civil Act, Articles 160 and 161).
 
-The result was compared with nine cases from published court and administrative appeal decisions, and eight gave the same date. The other one, a notice posted on November 30, was a day off. To tell which date is right, I need more notices posted on month ends like that one (the last day of February, June 30, November 30). Three of the eight decisions don't state the expiry date, so they were compared with the day the expiry was posted or announced. One of those three also gives two different notice dates, and the one in its findings of fact was used.
+The result was compared with nine cases from published court and administrative appeal decisions, and eight gave the same date. The other one, for a notice posted on November 30, differed by one day. To tell which date is right, I need more notices posted on month ends like that one (the last day of February, June 30, November 30). Three of the eight decisions don't state the expiry date, so they were compared with the day the expiry was posted or announced. One of those three also gives two different notice dates. The one in its findings of fact was used, and with the other date the result would be two days off.
 
 ## A freeze and a withdrawal at the same time
 
-If a withdrawal reads the balance without a lock and a freeze commits right after that, the withdrawal still goes by the old balance and frozen money can get out. To compare four methods, 3,000 new synthetic accounts were made for each one, and every account got one freeze and one withdrawal at the same time, eight pairs at once. No delay was added between reading the balance and taking the money out.
+If a withdrawal reads the balance without a lock and a freeze commits right after that, the withdrawal still goes by the old balance and frozen money can get out. To compare four methods, 3,000 new synthetic accounts were made for each one, and every account got one freeze and one withdrawal at the same time, eight pairs at once. No delay was added between reading the balance and taking the money out. If the withdrawal finished before the freeze, nothing went wrong, so those accounts are not counted below.
 
 | Method | Accounts where frozen money got out | Decision |
 |---|---:|---|
@@ -44,9 +44,11 @@ If the money left is less than the losses, it is split in proportion to the loss
 
 ## No response after a refund is sent
 
-The refund is stored as `UNKNOWN` and is not sent again right away. It can be sent again, with the number given to the first request, only after a query to the transfer network shows no payment. When the simulated network gets a number it has already paid, it does not pay again. The query does not run on its own. For now only the demo code and the tests call it.
+The refund is stored as `UNKNOWN` and is not sent again right away. It can be sent again, with the number given to the first request, only after a query to the transfer network shows no payment. When the simulated network gets a number it has already paid, it does not pay again. I don't know whether the real network does the same. The query does not run on its own. For now only the demo code and the tests call it.
 
 ## Problems still open
+
+These are two of the problems listed in the repository's README.
 
 - Some pairs of operations other than a freeze and a withdrawal can give wrong amounts or fail when they run at the same time.
 - Losses are added up per case, not per account. If a case has two or more scam accounts, or one account is in two cases, the refund can be calculated wrongly. Fixing it means changing the notice and the split together, and the calculation rule has to be settled before that. I compared four rules for money that has passed through several accounts in a separate project, [After the Freeze](https://github.com/ym0506/after-the-freeze).
