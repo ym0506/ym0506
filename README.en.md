@@ -25,7 +25,7 @@ ShardingSphere is Java middleware that spreads data across several databases (sh
 
 In `HASH_MOD` sharding, the value -1 went to different shards depending on whether it was a Java `Integer` or a `Long`. My first version of [PR #38327](https://github.com/apache/shardingsphere/pull/38327) always sent both to the same shard. The review pointed out that data already stored might not be found after an upgrade, so I made it an option that is off by default.
 
-I am also the sole author of a paper about the same value going to different shards because of its type. It was accepted as a poster to the undergraduate paper competition at KSC 2026, a Korean computer science conference.
+I am also the sole author of a paper about the same value going to different shards because of its type. I presented it as a poster in December 2026 at the undergraduate paper competition of KSC 2026, a Korean computer science conference.
 
 [RouteContract](https://github.com/ym0506/routecontract) is my testing library for ShardingSphere-JDBC 5.5.3, published on Maven Central. You state how many SQL executions you expect and on which databases, and the test fails when the actual run is different. For example, if a change to a query or a sharding rule makes a lookup read two databases instead of one, the test fails even though the result is the same.
 
